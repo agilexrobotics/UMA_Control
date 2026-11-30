@@ -9,6 +9,7 @@
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>uma_ros</exec_depend>
+  <exec_depend>uma_description</exec_depend>
   <exec_depend>agx_arm_ctrl</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
 

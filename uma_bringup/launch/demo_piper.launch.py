@@ -9,6 +9,7 @@ from launch.actions import (
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 from agx_arm_ctrl.robot_profile import load_profile
@@ -38,6 +39,8 @@ def generate_launch_description() -> LaunchDescription:
     backend = LaunchConfiguration("backend")
     start_arm = LaunchConfiguration("start_arm")
     start_teleop = LaunchConfiguration("start_teleop")
+    start_rviz = LaunchConfiguration("start_rviz")
+    rvizconfig = LaunchConfiguration("rvizconfig")
 
     def build(context):
         side_val = side.perform(context)
@@ -97,6 +100,38 @@ def generate_launch_description() -> LaunchDescription:
                     "log_level": log_level,
                 }.items(),
             ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(
+                    PathJoinSubstitution(
+                        [FindPackageShare("uma_description"), "launch", "display.launch.py"]
+                    )
+                ),
+                launch_arguments={
+                    "arm_type": arm_type,
+                    # Show the arm-only URDF used by the bundled IK profiles.
+                    # Piper X has no bundled end-effector Xacro wrapper.
+                    "effector_type": "none",
+                    "follow": "true",
+                    "feedback_topic": f"/feedback/joint_states_{side_val}",
+                    "control": "false",
+                    "gui": "false",
+                    "rvizconfig": rvizconfig,
+                }.items(),
+                condition=IfCondition(start_rviz),
+            ),
+            Node(
+                package="agx_arm_ctrl",
+                executable="safety_visualization",
+                name=f"piper_safety_visualization_{side_val}",
+                prefix="python3",
+                parameters=[{
+                    "profile_path": profile_path,
+                    "side": side_val,
+                    "feedback_topic": f"/feedback/joint_states_{side_val}",
+                }],
+                condition=IfCondition(start_rviz),
+                output="screen",
+            ),
         ]
 
     return LaunchDescription(
@@ -144,6 +179,17 @@ def generate_launch_description() -> LaunchDescription:
             ),
             DeclareLaunchArgument("start_arm", default_value="true"),
             DeclareLaunchArgument("start_teleop", default_value="true"),
+            DeclareLaunchArgument(
+                "start_rviz",
+                default_value="true",
+                choices=["true", "false"],
+                description="Show the selected Piper model following live arm feedback.",
+            ),
+            DeclareLaunchArgument(
+                "rvizconfig",
+                default_value="",
+                description="RViz config path; empty uses the uma_description default.",
+            ),
             DeclareLaunchArgument(
                 "start_recording_control", default_value="true", choices=["true", "false"]
             ),

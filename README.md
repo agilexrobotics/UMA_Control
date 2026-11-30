@@ -202,6 +202,10 @@ ros2 launch uma_bringup demo_piper.launch.py side:=left backend:=python \
   arm_port:=left_arm port_name:=left_uma
 ```
 
+`demo_piper.launch.py` also starts RViz and `robot_state_publisher` by default. It selects the arm-only model at `uma_description/urdf/<arm_type>/urdf/<arm_type>_description.urdf` for Piper / X / L / H, and follows `/feedback/joint_states_<side>`. No extra arm driver or joint-state control publisher is started for visualization. Use `start_rviz:=false` for headless operation, or `rvizconfig:=/absolute/path/custom.rviz` for a custom RViz configuration. The dual-arm Piper demos keep visualization disabled to avoid duplicate, unprefixed robot TF trees.
+
+The read-only `safety_visualization` node publishes `/arm_safety/markers` from the same profile and side as IK. RViz's **Live Safety Boundaries** display shows the blue workspace outline, translucent allowed volume and yellow margin-inset limit; virtual walls have an orange plane patch, yellow effective limit and a green arrow pointing toward the allowed side. Plane patches are finite drawings of infinite constraints. Protected points turn green when inside all their configured constraints, red when outside, and gray when feedback is stale; markers expire if the publisher stops. These checks apply only to `protected_frames`, not the whole robot mesh, and do not stop motion or edit the profile. Restart the demo after changing safety settings so IK and visualization load the same configuration.
+
 For upright Nero, use the dedicated entry below. It loads `nero_herizontal.yaml` (the existing filename is retained), starts only the right arm by default, and uses `speed_percent:=30`. Select `side:=left` or `side:=both`, and set `backend:=python` when needed. Arm ports are `left_arm_port` / `right_arm_port`; handle ports are `left_port_name` / `right_port_name`.
 
 ```bash
@@ -640,6 +644,10 @@ ros2 launch uma_bringup demo_dual_piper_x.launch.py backend:=python
 ros2 launch uma_bringup demo_piper.launch.py side:=left backend:=python \
   arm_port:=left_arm port_name:=left_uma
 ```
+
+`demo_piper.launch.py` 默认同时启动 RViz 和 `robot_state_publisher`，根据 `arm_type` 为 Piper / X / L / H 选择 `uma_description/urdf/<arm_type>/urdf/<arm_type>_description.urdf` 中的机械臂本体模型，并跟随 `/feedback/joint_states_<side>` 的真实反馈。可视化不会额外启动机械臂驱动，也不会发布关节控制命令。无图形界面时传入 `start_rviz:=false`；自定义 RViz 配置使用 `rvizconfig:=/绝对路径/custom.rviz`。Piper 双臂入口保持关闭可视化，避免两个未加前缀的机械臂 TF 树冲突。
+
+只读节点 `safety_visualization` 从与 IK 相同的 profile 和 side 读取安全配置，发布 `/arm_safety/markers`。RViz 的 **Live Safety Boundaries** 显示蓝色工作空间外框、半透明允许区域及黄色裕量内缩边界；虚拟墙显示橙色平面、黄色实际约束边界和指向允许侧的绿色箭头。画出的平面片是有限显示范围，实际平面约束仍是无限的。保护点满足全部对应约束时为绿色，越界时为红色，反馈超时后变灰；发布节点停止后标记会过期。判断仅针对 `protected_frames`，不是整个机械臂网格的碰撞检查，也不会阻止运动或修改 profile。修改安全设置后需重启 demo，让 IK 与可视化重新加载同一配置。
 
 Nero 正装使用下面的专用入口，默认加载 `nero_herizontal.yaml`（保留现有文件名），只启动右臂，驱动速度默认 `speed_percent:=30`。通过 `side:=left` 或 `side:=both` 选择左臂/双臂，通过 `backend:=python` 切换手柄桥接后端。机械臂端口参数为 `left_arm_port` / `right_arm_port`，手柄端口参数为 `left_port_name` / `right_port_name`。
 

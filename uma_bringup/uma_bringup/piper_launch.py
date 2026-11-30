@@ -48,6 +48,8 @@ def dual_piper_launch_description(arm_type: str) -> LaunchDescription:
             arm_port=LaunchConfiguration(f"{side}_arm_port"),
             port_name=LaunchConfiguration(f"{side}_port_name"),
             start_recording_control="false",
+            # Keep dual-arm demos headless: both URDFs share unprefixed TF names.
+            start_rviz="false",
         )
         # 两侧参数分别生效，采集控制由双臂入口统一启动。
         arms.append(

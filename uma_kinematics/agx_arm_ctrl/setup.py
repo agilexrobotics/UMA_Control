@@ -12,7 +12,12 @@ setup(
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.launch.py')),
-        (os.path.join('lib', package_name), glob('agx_arm_ctrl/*.py')),
+        # Keep legacy ROS scripts; the new visualization uses its console entry
+        # point and normal Python-package installation, not a duplicate .py script.
+        (os.path.join('lib', package_name), [
+            path for path in glob('agx_arm_ctrl/*.py')
+            if os.path.basename(path) != 'safety_visualization.py'
+        ]),
     ],
     install_requires=[
         'setuptools',
@@ -32,6 +37,7 @@ setup(
         'console_scripts': [
             'agx_arm_ctrl_single = agx_arm_ctrl.agx_arm_ctrl_single_node:main',
             'teleop_single_arm = agx_arm_ctrl.teleop_single_arm_node:main',
+            'safety_visualization = agx_arm_ctrl.safety_visualization:main',
         ],
     },
 )

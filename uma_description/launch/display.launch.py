@@ -109,7 +109,10 @@ def resolve_model_path(context, *args, **kwargs):
         Command(['xacro ', model_path]), value_type=str
     )
 
-    joint_state_topic = '/feedback/joint_states' if follow == 'true' else '/control/joint_states'
+    joint_state_topic = (
+        LaunchConfiguration('feedback_topic').perform(context)
+        if follow == 'true' else '/control/joint_states'
+    )
 
     robot_state_publisher_node = Node(
         package='robot_state_publisher',
@@ -235,6 +238,11 @@ def generate_launch_description():
         choices=['true', 'false'],
         description='Flag to enable follow mode',
     )
+    feedback_topic_arg = DeclareLaunchArgument(
+        name='feedback_topic',
+        default_value='/feedback/joint_states',
+        description='JointState feedback topic used in follow mode.',
+    )
     control_arg = DeclareLaunchArgument(
         name='control',
         default_value='false',
@@ -257,6 +265,7 @@ def generate_launch_description():
         gui_arg,
         rviz_arg,
         follow_arg,
+        feedback_topic_arg,
         control_arg,
         tcp_offset_arg,
         OpaqueFunction(function=resolve_model_path),

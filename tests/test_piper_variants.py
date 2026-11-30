@@ -24,6 +24,7 @@ sys.path[:0] = [
 import numpy as np
 import pinocchio as pin
 import xacro
+import yaml
 from launch import LaunchContext
 from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, OpaqueFunction
 from launch.utilities import normalize_to_list_of_substitutions, perform_substitutions
@@ -35,7 +36,7 @@ from agx_arm_ctrl.robot_profile import load_profile, format_arm_home_state
 MODELS = ("piper_x", "piper_l", "piper_h")
 
 
-def package_share(name):
+def package_share(name, print_warning=True):
     paths = {
         "uma_description": ROOT / "uma_description",
         "uma_bringup": ROOT / "uma_bringup",
@@ -112,7 +113,9 @@ class PiperVariantTests(unittest.TestCase):
                     self.assertEqual(len(format_arm_home_state(profile, side).split(",")), 9)
                     self.assertTrue(np.all(np.array(home[:6]) >= profile.model.lowerPositionLimit))
                     self.assertTrue(np.all(np.array(home[:6]) <= profile.model.upperPositionLimit))
-                self.assertEqual(profile.handle["zoom_factor"], 1.25)
+                # Sensitivity is a deployment setting, not a fixed model property.
+                self.assertTrue(np.isfinite(profile.handle["zoom_factor"]))
+                self.assertGreater(profile.handle["zoom_factor"], 0.0)
 
     def test_ik_builds_end_effector_and_safety_constraints(self):
         from agx_arm_ctrl.teleop_single_arm_node import Arm_IK
@@ -167,7 +170,7 @@ class PiperVariantTests(unittest.TestCase):
                         path = str(ROOT / f"uma_bringup/config/{model}_profile.yaml")
                         self.assertEqual(context.launch_configurations["profile_path"], path)
                         opaque = next(e for e in description.entities if isinstance(e, OpaqueFunction))
-                        driver, teleop, bridge = opaque.execute(context)
+                        driver, teleop, bridge, visualization, safety = opaque.execute(context)
                         self.assertEqual(
                             resolved_arguments(driver, context)["arm_type"], model
                         )
@@ -184,6 +187,132 @@ class PiperVariantTests(unittest.TestCase):
                                 f"/{side}_piper{suffix}.launch.py"
                             )
                         )
+                        self.assertTrue(visualization.condition.evaluate(context))
+                        self.assertTrue(safety.condition.evaluate(context))
+                        self.assertEqual(safety.node_package, "agx_arm_ctrl")
+                        self.assertEqual(safety.node_executable, "safety_visualization")
+                        viewer_settings = resolved_arguments(visualization, context)
+                        self.assertEqual(viewer_settings["arm_type"], model)
+                        self.assertEqual(viewer_settings["effector_type"], "none")
+                        self.assertEqual(viewer_settings["follow"], "true")
+                        self.assertEqual(
+                            viewer_settings["feedback_topic"],
+                            f"/feedback/joint_states_{side}",
+                        )
+                        self.assertEqual(viewer_settings["control"], "false")
+                        self.assertEqual(viewer_settings["gui"], "false")
+                        self.assertEqual(viewer_settings["rvizconfig"], "")
+                        visualization.launch_description_source.get_launch_description(context)
+                        self.assertTrue(
+                            visualization.launch_description_source.location.endswith(
+                                "/uma_description/launch/display.launch.py"
+                            )
+                        )
+
+    def test_single_arm_rviz_can_be_disabled_or_use_custom_config(self):
+        module = load_launch("uma_bringup/launch/demo_piper.launch.py")
+        description = module.generate_launch_description()
+        context = launch_context(
+            description, arm_type="piper_x", start_rviz="false",
+            rvizconfig="/tmp/arm display.rviz", start_arm="false",
+            start_teleop="false",
+        )
+        opaque = next(e for e in description.entities if isinstance(e, OpaqueFunction))
+        driver, teleop, bridge, visualization, safety = opaque.execute(context)
+        self.assertFalse(driver.condition.evaluate(context))
+        self.assertFalse(teleop.condition.evaluate(context))
+        self.assertFalse(visualization.condition.evaluate(context))
+        self.assertFalse(safety.condition.evaluate(context))
+        self.assertEqual(
+            resolved_arguments(visualization, context)["rvizconfig"],
+            "/tmp/arm display.rviz",
+        )
+        context.launch_configurations["start_rviz"] = "true"
+        self.assertTrue(visualization.condition.evaluate(context))
+
+    def test_display_loads_each_piper_urdf_and_follows_only_selected_feedback(self):
+        module = load_launch("uma_description/launch/display.launch.py")
+        for model in ("piper", *MODELS):
+            for side in ("left", "right"):
+                with self.subTest(model=model, side=side):
+                    feedback_topic = f"/feedback/joint_states_{side}"
+                    context = launch_context(
+                        module.generate_launch_description(), arm_type=model,
+                        effector_type="none", follow="true", control="false",
+                        feedback_topic=feedback_topic,
+                    )
+                    # Inspect node definitions; never execute a ROS process or driver.
+                    with patch.object(module, "Node", side_effect=lambda **kwargs: kwargs):
+                        nodes = module.resolve_model_path(context)
+                    self.assertEqual(
+                        [node["package"] for node in nodes],
+                        ["robot_state_publisher", "rviz2"],
+                    )
+                    state_publisher, viewer = nodes
+                    self.assertEqual(
+                        state_publisher["remappings"],
+                        [("/joint_states", feedback_topic)],
+                    )
+                    robot_description = state_publisher["parameters"][0]["robot_description"]
+                    model_path = module._resolve_builtin_model_path(
+                        model, "none", side, ROOT / "uma_description"
+                    )
+                    self.assertEqual(
+                        model_path,
+                        str(ROOT / f"uma_description/urdf/{model}/urdf/{model}_description.urdf"),
+                    )
+                    expected = ET.fromstring(xacro.process_file(model_path).toxml())
+                    actual = ET.fromstring(robot_description.evaluate(context))
+                    self.assertEqual(
+                        ET.canonicalize(ET.tostring(actual, encoding="unicode"), strip_text=True),
+                        ET.canonicalize(ET.tostring(expected, encoding="unicode"), strip_text=True),
+                    )
+                    self.assertEqual(
+                        [joint.attrib["name"] for joint in actual.findall("joint")
+                         if joint.attrib["type"] != "fixed"],
+                        [f"joint{i}" for i in range(1, 7)],
+                    )
+                    self.assertEqual(
+                        viewer["arguments"],
+                        ["-d", str(ROOT / "uma_description/rviz/display.rviz")],
+                    )
+
+    def test_display_default_and_command_topic_remain_compatible(self):
+        module = load_launch("uma_description/launch/display.launch.py")
+        for follow, expected_topic in (
+            ("true", "/feedback/joint_states"),
+            ("false", "/control/joint_states"),
+        ):
+            with self.subTest(follow=follow):
+                context = launch_context(
+                    module.generate_launch_description(), arm_type="piper_x",
+                    follow=follow, control="false",
+                )
+                with patch.object(module, "Node", side_effect=lambda **kwargs: kwargs):
+                    nodes = module.resolve_model_path(context)
+                self.assertEqual(
+                    nodes[0]["remappings"], [("/joint_states", expected_topic)]
+                )
+
+    def test_rviz_model_description_uses_transient_local(self):
+        config = yaml.safe_load((ROOT / "uma_description/rviz/display.rviz").read_text())
+        robot_model = next(
+            display for display in config["Visualization Manager"]["Displays"]
+            if display["Class"] == "rviz_default_plugins/RobotModel"
+        )
+        self.assertEqual(robot_model["Description Topic"]["Value"], "/robot_description")
+        self.assertEqual(
+            robot_model["Description Topic"]["Durability Policy"], "Transient Local"
+        )
+        self.assertEqual(
+            config["Visualization Manager"]["Global Options"]["Fixed Frame"], "base_link"
+        )
+        safety = next(
+            display for display in config["Visualization Manager"]["Displays"]
+            if display["Class"] == "rviz_default_plugins/MarkerArray"
+        )
+        self.assertEqual(safety["Topic"]["Value"], "/arm_safety/markers")
+        self.assertEqual(safety["Topic"]["Durability Policy"], "Transient Local")
 
     def test_dual_arm_launch_routes_ports_and_starts_recording_once(self):
         for model in MODELS:
@@ -207,6 +336,7 @@ class PiperVariantTests(unittest.TestCase):
                         self.assertEqual(values["backend"], backend)
                         self.assertEqual(values["profile_path"], str(ROOT / f"uma_bringup/config/{model}_profile.yaml"))
                         self.assertEqual(values["start_recording_control"], "false")
+                        self.assertEqual(values["start_rviz"], "false")
                     # Custom deployment settings remain forwarded, including the safety flags.
                     context.launch_configurations.update(
                         profile_path="/tmp/custom.yaml", left_arm_port="can10",

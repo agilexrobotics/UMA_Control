@@ -709,7 +709,7 @@ void UmaRosMessenger::PublishRemotePose()
     if (firstInit)
         return;
 
-    double cur_zoom_factor = !use_piper_mode && use_pose_dt_zoom ? zoom_factor : 1.0;
+    double cur_zoom_factor = use_pose_dt_zoom ? zoom_factor : 1.0;
     Eigen::Matrix4d pose_matrix(remote_base_pose_matrix);
     Eigen::Matrix4d dt_matrix = remote_base_pose_matrix.inverse() * cur_pose_matrix;
     dt_matrix.block<3, 1>(0, 3) *= cur_zoom_factor;

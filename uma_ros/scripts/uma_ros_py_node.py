@@ -925,11 +925,7 @@ class UmaBridgeNode(Node):
         if self.remote_pose_first_init:
             return
 
-        cur_zoom_factor = (
-            self.zoom_factor
-            if ((not self.use_piper_mode) and self.use_pose_dt_zoom)
-            else 1.0
-        )
+        cur_zoom_factor = self.zoom_factor if self.use_pose_dt_zoom else 1.0
         pose_matrix = [row[:] for row in self.remote_base_pose_matrix]
         dt_matrix = _mat4_mul(
             _mat4_inv_rigid(self.remote_base_pose_matrix), self.cur_pose_matrix
