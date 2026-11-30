@@ -130,7 +130,7 @@ def generate_launch_description() -> LaunchDescription:
                 description="Handle bridge backend.",
             ),
             DeclareLaunchArgument("gripper_width_min", default_value="0.00"),
-            DeclareLaunchArgument("gripper_width_max", default_value="0.07"),
+            DeclareLaunchArgument("gripper_width_max", default_value="0.10"),
             DeclareLaunchArgument("pub_rate", default_value="200.0"),
             DeclareLaunchArgument("log_level", default_value="info"),
             DeclareLaunchArgument(

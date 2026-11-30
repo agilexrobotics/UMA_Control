@@ -60,21 +60,28 @@ Use the same `CONDA_ENV` for subsequent starts. An incompatible Python version o
 Run these commands from the workspace root, one step at a time:
 
 1. Connect one USB-CAN adapter and run `find_all_can_port.sh`. Record its device and `bus-info`. Repeat for each adapter.
-2. Enter those values in `can_config.sh`.
-3. Run `can_config.sh`, then check the interface names and bitrate.
 
-```bash
-bash src/UMA_Control/uma_bringup/scripts/find_all_can_port.sh
-bash src/UMA_Control/uma_bringup/scripts/can_config.sh
-ip -details link show type can
-```
+   ```bash
+   bash ~/uma/src/UMA_Control/uma_bringup/scripts/find_all_can_port.sh
+   ```
+
+2. Enter the recorded `bus-info` values in `can_config.sh`.
+3. Run `can_config.sh`. The script renames the default CAN interfaces (`can0`, `can1`, `can2` and `can3`) to the configured names (`left_uma`, `right_uma`, `left_arm` and `right_arm`) and brings them up for CAN communication.
+
+   ```bash
+   bash ~/uma/src/UMA_Control/uma_bringup/scripts/can_config.sh
+   ```
 
 | Interface | Device |
 | --- | --- |
 | `left_uma` / `right_uma` | Left / right teaching handle |
 | `left_arm` / `right_arm` | Left / right example arm driver |
 
-A single-arm setup needs one pair, such as `right_uma + right_arm`. The current `can_config.sh` enables all four interfaces; comment out unused devices for a single arm. USB addresses depend on the computer. Keep the bitrate at 1 Mbps.
+Use the following command to inspect the configured CAN interfaces:
+
+```bash
+ip -details link show type can
+```
 
 The optional `uma_bringup/udev/99-uma-can.rules` brings matching adapters up at 1 Mbps on insertion. Use `can_config.sh` to assign the interface names above.
 
@@ -85,9 +92,25 @@ The optional `uma_bringup/udev/99-uma-can.rules` brings matching adapters up at 
 
 For upright Piper or Nero mounting (`horizontal`):
 
-1. Set `installation_pos: horizontal`. Use `side` to select the ROS route and the port arguments to select CAN interfaces. The arm's `base_link` defines +X forward and +Z up.
-2. Place the handle level in its prescribed zero pose before starting the bridge or resetting its IMU. The bridge uses this pose as its orientation reference. Level the handle manually; the bridge does not detect gravity for this reference.
-3. **Before each enable, hold the handle level and point it forward, then double-click the inner key.** That horizontal direction maps to arm +X; left maps to +Y and up to +Z. No arm-to-handle yaw measurement is needed. If the handle points nearly vertically, enabling is rejected. Level it and retry.
+1. Set `installation_pos: horizontal`. Use `side` to select the ROS route, identifying the arm as the left or right arm.
+
+   For example, if both arms are mounted upright (`horizontal`), configure each side separately:
+
+   ```yaml
+   installation_pos:
+     left: horizontal
+     right: horizontal
+   ```
+
+   Or use the shorter form to share the same installation orientation between both sides:
+
+   ```yaml
+   installation_pos: horizontal
+   ```
+
+2. Use the port arguments to select CAN interfaces, such as `right_arm` and `right_uma`. Selecting `side:=right` does not automatically select CAN interfaces whose names contain `right`; specify the ports separately. The arm's `base_link` defines +X forward and +Z up.
+3. Place the handle level in its prescribed zero pose before starting the bridge or resetting its IMU. The bridge uses this pose as its orientation reference. Level the handle manually; the bridge does not detect gravity for this reference.
+4. **Before each enable, hold the handle level and point it forward, then double-click the inner key.** That horizontal direction maps to arm +X; left maps to +Y and up to +Z. If the handle points nearly vertically, enabling is rejected. Level it and retry.
 
 The mapping stays fixed until teleoperation is disabled. To change the forward direction, disable teleoperation, reposition the handle and enable it again. Motion starts from the arm's current pose.
 
@@ -96,33 +119,39 @@ Keep the handle base stable throughout the session; base movement is not compens
 Choose one startup command for the arm and bridge backend. The `start_*.sh` scripts activate `uma` automatically. For Anaconda or a custom installation, set `CONDA_BASE` as described in [Conda path troubleshooting](#conda-path-en).
 
 ```bash
-# Nero dual arm
-bash src/UMA_Control/uma_bringup/scripts/start_dual_nero_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_dual_nero_python.sh
+# Nero dual arm, both side-mounted
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_dual_nero_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_dual_nero_python.sh
 
-# Piper single arm (horizontal mounting); the right route is the default
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_python.sh
+# Nero single arm, mounted upright; the right route is the default
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_nero_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_nero_python.sh
 
-# Piper X single arm
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_x_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_x_python.sh
+# Piper single arm, mounted upright
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_python.sh
+
+# Piper X single arm, mounted upright
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_x_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_x_python.sh
 
 # Piper X dual arm, both mounted upright
 bash src/UMA_Control/uma_bringup/scripts/start_dual_piper_x_cpp.sh
 
-# Piper L / H: substitute piper_h for piper_l to use Piper H
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_l_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_l_python.sh
-bash src/UMA_Control/uma_bringup/scripts/start_dual_piper_l_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_dual_piper_l_python.sh
+# Piper L / H, mounted upright: substitute piper_h for piper_l to use Piper H
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_l_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_l_python.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_dual_piper_l_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_dual_piper_l_python.sh
 
 # Left CAN pair / 左侧 CAN 接口
-SIDE=left bash src/UMA_Control/uma_bringup/scripts/start_single_piper_cpp.sh \
+SIDE=left bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_cpp.sh \
   arm_port:=left_arm port_name:=left_uma
 ```
 
-`SIDE` selects the single-arm ROS route. With left-side CAN names, also pass `arm_port:=left_arm port_name:=left_uma`; changing `SIDE` alone keeps the demo's right-side port defaults. Choose one bridge backend per interface.
+The single-arm Nero scripts use `demo_nero_horizontal.launch.py` and default to the upright profile `nero_herizontal.yaml`, the right arm and `speed_percent:=30`. Set `SIDE=left` to start the left arm with its default `left_arm` / `left_uma` interfaces. Override CAN names through `left_arm_port` / `right_arm_port` and `left_port_name` / `right_port_name`; additional launch arguments are forwarded unchanged.
+
+For the single-arm Piper scripts, `SIDE` selects the ROS route. With left-side CAN names, also pass `arm_port:=left_arm port_name:=left_uma`; changing `SIDE` alone keeps the demo's right-side port defaults. Choose one bridge backend per interface.
 
 The single-arm Piper X scripts select `arm_type:=piper_x` and `piper_x_profile.yaml`. They use the same `SIDE`, `CONDA_BASE`, `CONDA_ENV` and port arguments as the Piper scripts. For a direct launch, run `ros2 launch uma_bringup demo_piper.launch.py arm_type:=piper_x`.
 
@@ -173,6 +202,15 @@ ros2 launch uma_bringup demo_piper.launch.py side:=left backend:=python \
   arm_port:=left_arm port_name:=left_uma
 ```
 
+For upright Nero, use the dedicated entry below. It loads `nero_herizontal.yaml` (the existing filename is retained), starts only the right arm by default, and uses `speed_percent:=30`. Select `side:=left` or `side:=both`, and set `backend:=python` when needed. Arm ports are `left_arm_port` / `right_arm_port`; handle ports are `left_port_name` / `right_port_name`.
+
+```bash
+ros2 launch uma_bringup demo_nero_horizontal.launch.py
+ros2 launch uma_bringup demo_nero_horizontal.launch.py side:=both backend:=python
+```
+
+The upright profile defines the runtime reference frames required by PSI and a 10-channel home target (7 arm joints + 3 AGX gripper channels). It currently has no workspace Box or virtual walls; calibrate constraints for the installation and verify the actual firmware and home path before hardware operation. Change driver speed through the launch argument, not the YAML example's `robot.speed_percent`.
+
 Set `start_arm:=false` when using an external arm driver. This only disables the repository's example driver.
 
 <a id="handle-controls-en"></a>
@@ -196,6 +234,7 @@ Example profiles are stored in `uma_bringup/config/`:
 | Profile | Default use |
 | --- | --- |
 | `nero_profile.yaml` | Side-mounted Nero dual arm |
+| `nero_herizontal.yaml` | Upright Nero, single or dual arm |
 | `piper_profile.yaml` | Upright Piper single arm |
 | `piper_x_profile.yaml` | Upright Piper X, with its own URDF |
 | `piper_l_profile.yaml` | Upright Piper L, single or dual arm, with its own URDF |
@@ -490,19 +529,22 @@ CONDA_ENV=uma_jazzy bash src/UMA_Control/uma_bringup/scripts/start_single_piper_
 在工作空间根目录依次操作：
 
 1. 接入一个 USB-CAN 适配器，执行 `find_all_can_port.sh`，记录对应设备和 `bus-info`。对每个适配器重复此操作。
-2. 将记录的 `bus-info` 填入 `can_config.sh`。
-3. 执行 `can_config.sh`，检查接口名称和通信速率。
-
 ```bash
-bash src/UMA_Control/uma_bringup/scripts/find_all_can_port.sh
-bash src/UMA_Control/uma_bringup/scripts/can_config.sh
-ip -details link show type can
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/find_all_can_port.sh
 ```
-
+2. 将记录的 `bus-info` 填入 `can_config.sh`。
+3. 执行 `can_config.sh`，这个脚本将默认的can0、can1、can2和can3的名称改成left_uma、right_uma、left_arm和right_arm并激活can数据。
+```bash
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/can_config.sh
+```
 | 接口名 | 设备 |
 | --- | --- |
 | `left_uma` / `right_uma` | 左 / 右示教器 |
 | `left_arm` / `right_arm` | 左 / 右示例机械臂驱动 |
+通过以下命令可以查看已配置好的can数据
+```bash
+ip -details link show type can
+```
 
 可选的 `uma_bringup/udev/99-uma-can.rules` 会在插入匹配设备时以 1 Mbps 启动接口。上述接口名称由 `can_config.sh` 分配。
 
@@ -513,9 +555,16 @@ ip -details link show type can
 
 Piper 或 Nero 正装时，按以下顺序准备：
 
-1. 设置 `installation_pos: horizontal`。用 `side` 选择 ROS 路由，用端口参数指定 CAN 接口，例如 `right_arm` 和 `right_uma`。机械臂 `base_link` 的 +X 为前方，+Z 为上方。
-2. 启动桥接节点或重置 IMU 前，将手柄按规定零位放平。桥接节点以此建立姿态参考。手柄需要手动放平，节点不会自动识别重力方向。
-3. **每次开启遥操前，将手柄放平并指向目标前方，再双击内侧按键。**该水平朝向映射为 +X，左方为 +Y，上方为 +Z。手柄接近竖直时会拒绝开启，需要放平后重试。
+1. 设置 `installation_pos: horizontal`。用 `side` 选择 ROS 路由，side的选择决定该臂是左臂还是右臂。
+例如，两边都水平安装，可以写成：
+installation_pos:
+  left: horizontal
+  right: horizontal
+或者使用更简介的写法：
+installation_pos: horizontal，表示两侧共用同一个安装方向
+2. 用端口参数指定 CAN 接口，例如 `right_arm` 和 `right_uma`所以，选了右side，不等于自动选中了名字带 right 的 CAN 口，端口还要单独指定。机械臂 `base_link` 的 +X 为前方，+Z 为上方。
+3. 启动桥接节点或重置 IMU 前，将手柄按规定零位放平。桥接节点以此建立姿态参考。手柄需要手动放平，节点不会自动识别重力方向。
+4. **每次开启遥操前，将手柄放平并指向目标前方，再双击内侧按键。**该水平朝向映射为 +X，左方为 +Y，上方为 +Z。手柄接近竖直时会拒绝开启，需要放平后重试。
 
 一次遥操期间，方向映射保持固定。需要更换前方朝向时，关闭遥操、调整手柄朝向，再重新开启。机械臂从当前位姿继续运动。
 
@@ -524,31 +573,37 @@ Piper 或 Nero 正装时，按以下顺序准备：
 按机械臂型号和桥接实现选择一条启动命令。`start_*.sh` 都会自动激活 `uma` Conda 环境。使用 Anaconda 或自定义安装目录时，按[Conda 路径排障](#conda-path-zh)设置 `CONDA_BASE`。
 
 ```bash
-# Nero 双臂
-bash src/UMA_Control/uma_bringup/scripts/start_dual_nero_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_dual_nero_python.sh
+# Nero 双臂，两侧均侧装
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_dual_nero_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_dual_nero_python.sh
 
-# Piper 单臂
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_python.sh
+# Nero 单臂，正装，默认启动右臂
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_nero_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_nero_python.sh
 
-# Piper X 单臂
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_x_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_x_python.sh
+# Piper 单臂，正装
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_python.sh
+
+# Piper X 单臂，正装
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_x_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_x_python.sh
 
 # Piper X 双臂，两侧均正装
 bash src/UMA_Control/uma_bringup/scripts/start_dual_piper_x_cpp.sh
 
-# Piper L / H：使用 Piper H 时，把 piper_l 替换为 piper_h
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_l_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_single_piper_l_python.sh
-bash src/UMA_Control/uma_bringup/scripts/start_dual_piper_l_cpp.sh
-bash src/UMA_Control/uma_bringup/scripts/start_dual_piper_l_python.sh
+# Piper L / H：使用 Piper H 时，把 piper_l 替换为 piper_h，正装
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_l_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_l_python.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_dual_piper_l_cpp.sh
+bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_dual_piper_l_python.sh
 
 # Left CAN pair / 左侧 CAN 接口
-SIDE=left bash src/UMA_Control/uma_bringup/scripts/start_single_piper_cpp.sh \
+SIDE=left bash ~/uma/src/UMA_Control/uma_bringup/scripts/start_single_piper_cpp.sh \
   arm_port:=left_arm port_name:=left_uma
 ```
+
+Nero 单臂脚本使用 `demo_nero_horizontal.launch.py`，默认加载正装配置 `nero_herizontal.yaml`、启动右臂，驱动速度为 `speed_percent:=30`。设置 `SIDE=left` 时启动左臂，并使用默认的 `left_arm` / `left_uma` 接口。通过 `left_arm_port` / `right_arm_port` 和 `left_port_name` / `right_port_name` 修改 CAN 接口名；其他 launch 参数会原样透传。
 
 Piper X 单臂脚本会选择 `arm_type:=piper_x` 和 `piper_x_profile.yaml`，并支持 `SIDE`、`CONDA_BASE`、`CONDA_ENV` 及 CAN 端口参数。使用左侧接口时，设置 `SIDE=left`，同时传入 `arm_port:=left_arm port_name:=left_uma`。手动启动可执行 `ros2 launch uma_bringup demo_piper.launch.py arm_type:=piper_x`。
 
@@ -586,6 +641,15 @@ ros2 launch uma_bringup demo_piper.launch.py side:=left backend:=python \
   arm_port:=left_arm port_name:=left_uma
 ```
 
+Nero 正装使用下面的专用入口，默认加载 `nero_herizontal.yaml`（保留现有文件名），只启动右臂，驱动速度默认 `speed_percent:=30`。通过 `side:=left` 或 `side:=both` 选择左臂/双臂，通过 `backend:=python` 切换手柄桥接后端。机械臂端口参数为 `left_arm_port` / `right_arm_port`，手柄端口参数为 `left_port_name` / `right_port_name`。
+
+```bash
+ros2 launch uma_bringup demo_nero_horizontal.launch.py
+ros2 launch uma_bringup demo_nero_horizontal.launch.py side:=both backend:=python
+```
+
+正装配置包含 PSI 所需的运行时参考点和 10 通道回零目标（7 个臂关节 + 3 个 AGX 夹爪通道）。当前没有启用工作空间 Box 或虚拟墙，接入真机前请按实际安装标定约束，并确认固件版本及回零路径。驱动速度通过启动参数修改，不读取 YAML 示例中的 `robot.speed_percent`。
+
 使用自有机械臂驱动时传入 `start_arm:=false`，该参数只关闭仓库示例驱动。
 
 <a id="handle-controls-zh"></a>
@@ -609,6 +673,7 @@ ros2 launch uma_bringup demo_piper.launch.py side:=left backend:=python \
 | Profile | 默认用途 |
 | --- | --- |
 | `nero_profile.yaml` | Nero 左右侧装双臂 |
+| `nero_herizontal.yaml` | Nero 正装单臂 |
 | `piper_profile.yaml` | Piper 正装单臂 |
 | `piper_x_profile.yaml` | Piper X 正装，使用独立 URDF |
 | `piper_l_profile.yaml` | Piper L 正装单臂/双臂，使用独立 URDF |

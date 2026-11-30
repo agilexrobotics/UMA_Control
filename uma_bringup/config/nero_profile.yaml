@@ -6,7 +6,7 @@ robot:
                                                    # 可选: default(<=1.10) | v111(1.11) | v112(1.12)
                                                    #      | v120(1.20) | v121(>=1.21)
                                                    # 填错会按错误协议解析 CAN，务必先确认固件版本
-  installation_pos:                                # 通用安装方向: horizontal（正装） / left（左侧装） / right（右侧装）
+  installation_pos:                           # 通用安装方向: horizontal（正装） / left（左侧装） / right（右侧装）
     left: left
     right: right
   effector_type:                                   # none / agx_gripper / revo2
@@ -21,7 +21,7 @@ robot:
   collision_pairs: [[5, 0], [5, 1], [5, 2], [5, 3]]  # 自碰撞检测对(link 几何索引:5=joint5, 0..3=基座区)
 
   # 双臂使用 left/right，并分别填写对应一侧，不要填写两侧通道数量之和
-  arm_home_state:
+  arm_home_state: 
     left: [0.1, 1.5708, -1.5708, 1.6707, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01]
     right: [-0.1, 1.5708, 1.5708, 1.6707, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01]
 
@@ -47,9 +47,9 @@ handle:                                            # 手柄桥接参数
 # 两侧可分别设置工作空间，当前压缩了左右摆动及向上摆动的工作空间，避免碰撞
 safety:
   safety_frames:
-    shoulder_safety_point: joint1
-    elbow_safety_point: joint4
-    wrist_safety_point: joint5
+    shoulder_safety_point: joint1   #肩部参考点
+    elbow_safety_point: joint4     #肘部参考点
+    wrist_safety_point: joint5     #腕部参考点
   virtual_walls: []
   workspace:
     left:
