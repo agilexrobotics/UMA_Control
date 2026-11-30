@@ -67,12 +67,59 @@ def build_heading_mapping(handle_start_rotation) -> np.ndarray:
     return np.vstack((forward, np.cross(up, forward), up))
 
 
-def build_horizontal_target(arm_start, handle_start, handle_current, mapping):
-    """Apply spatial pose increments through a mapping frozen at enable."""
+def _validate_axis_sign(value, parameter: str) -> np.ndarray:
+    message = f"{parameter} 必须为 3 个有限的 +1 或 -1，按 [x, y, z] 顺序"
+    try:
+        signs = np.asarray(value, dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(message) from exc
+    if (
+        signs.shape != (3,)
+        or not np.isfinite(signs).all()
+        or not np.all((signs == -1.0) | (signs == 1.0))
+    ):
+        raise ValueError(message)
+    return signs.copy()
+
+
+def validate_translation_axis_sign(value) -> np.ndarray:
+    """Return three base-frame translation signs, each exactly -1 or +1."""
+    return _validate_axis_sign(value, "handle.translation_axis_sign")
+
+
+def validate_rotation_axis_sign(value) -> np.ndarray:
+    """Return signs for the base-frame angular increment's X/Y/Z components."""
+    return _validate_axis_sign(value, "handle.rotation_axis_sign")
+
+
+def build_horizontal_target(
+    arm_start,
+    handle_start,
+    handle_current,
+    mapping,
+    translation_axis_sign=(1.0, 1.0, 1.0),
+    rotation_axis_sign=(1.0, 1.0, 1.0),
+):
+    """Map spatial pose increments, then independently sign their base axes.
+
+    Rotation signs act on the rotation-vector components, not absolute Euler
+    angles. For D = diag(signs), D R D has rotation vector det(D) D v.
+    Transpose R first when det(D) is -1 to obtain D v while keeping a proper
+    rotation. This avoids Euler singularities and leaves the start pose intact.
+    """
+    signs = validate_translation_axis_sign(translation_axis_sign)
+    rotation_signs = validate_rotation_axis_sign(rotation_axis_sign)
     target = arm_start.copy()
-    target[:3, 3] += mapping @ (handle_current[:3, 3] - handle_start[:3, 3])
+    delta_base = mapping @ (handle_current[:3, 3] - handle_start[:3, 3])
+    target[:3, 3] += signs * delta_base
     rotation_delta = handle_current[:3, :3] @ handle_start[:3, :3].T
-    target[:3, :3] = mapping @ rotation_delta @ mapping.T @ arm_start[:3, :3]
+    rotation_delta_base = mapping @ rotation_delta @ mapping.T
+    if np.prod(rotation_signs) < 0.0:
+        rotation_delta_base = rotation_delta_base.T
+    rotation_delta_base = (
+        rotation_signs[:, None] * rotation_delta_base * rotation_signs[None, :]
+    )
+    target[:3, :3] = rotation_delta_base @ arm_start[:3, :3]
     return target
 
 

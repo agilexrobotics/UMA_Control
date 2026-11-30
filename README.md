@@ -110,7 +110,7 @@ For upright Piper or Nero mounting (`horizontal`):
 
 2. Use the port arguments to select CAN interfaces, such as `right_arm` and `right_uma`. Selecting `side:=right` does not automatically select CAN interfaces whose names contain `right`; specify the ports separately. The arm's `base_link` defines +X forward and +Z up.
 3. Place the handle level in its prescribed zero pose before starting the bridge or resetting its IMU. The bridge uses this pose as its orientation reference. Level the handle manually; the bridge does not detect gravity for this reference.
-4. **Before each enable, hold the handle level and point it forward, then double-click the inner key.** That horizontal direction maps to arm +X; left maps to +Y and up to +Z. If the handle points nearly vertically, enabling is rejected. Level it and retry.
+4. **Before each enable, hold the handle level and point it forward, then double-click the inner key.** Before translation sign correction, the heading mapping aligns the bridge's horizontal forward direction with arm +X, left with +Y and world +Z with base +Z. The profile's `handle.translation_axis_sign` then corrects translation directions for the actual setup; it does not change orientation control. If the handle points nearly vertically, enabling is rejected. Level it and retry.
 
 The mapping stays fixed until teleoperation is disabled. To change the forward direction, disable teleoperation, reposition the handle and enable it again. Motion starts from the arm's current pose.
 
@@ -267,7 +267,11 @@ Side-mounted translation maps handle `world` axes to arm `base_link` axes:
 
 For `left/right`, the URDF root must coincide with `base_frame`, as in the bundled models. The home forward-kinematics reference and orientation-increment calculation are compatible with Nero v0.1.0.
 
-For `horizontal`, each enable maps the handle's horizontal forward direction to base +X, with +Z up. Translation and rotation increments share this mapping. The axes stay fixed during the session, including when the TCP rotates. Follow the startup steps above to set the handle zero pose.
+For `horizontal`, each enable maps the handle's horizontal forward direction to base +X, with +Z up. Translation and rotation increments share this mapping before their independent sign corrections. The axes stay fixed during the session, including when the TCP rotates. Follow the startup steps above to set the handle zero pose.
+
+`handle.translation_axis_sign` optionally reverses individual base-frame translation axes **after** this heading mapping, without changing rotation control or the live start pose. It applies only to `horizontal` and must contain three values, each `+1` or `-1`, in `[x, y, z]` order. The default is `[1.0, 1.0, 1.0]`; `nero_herizontal.yaml` uses `[-1.0, -1.0, -1.0]` to reverse X/Y/Z translation for the current setup. This corrects vertical translation when physically raising the handle decreases the bridge's Z value; it is not a pitch-direction adjustment. Restart the launch after editing the profile (the signs are read only at startup), then re-enable teleoperation. Confirm directions with small movements in a clear workspace.
+
+For a reversed **pitch motion** (tilting the handle rather than translating it vertically), use `handle.rotation_axis_sign`. This horizontal-only setting defaults to `[1.0, 1.0, 1.0]`. The upright Nero profile uses `[1.0, -1.0, 1.0]`, reversing the base-Y angular increment while preserving pure base-X roll and base-Z yaw. The signs act on base-frame rotation-vector components after heading mapping, not absolute Euler angles or TCP-local axes. They preserve the live start orientation and do not affect translation. Restart the launch and re-enable teleoperation after changing either sign setting. If Z translation was reversed only as an attempt to fix pitch, set the third `translation_axis_sign` entry back to `1.0`; the two settings are independent.
 
 Piper also uses `installation_pos` for controller gravity compensation.
 
@@ -281,7 +285,7 @@ Each list contains one arm's driver channels, with the first `nq` entries in URD
 | --- | --- |
 | `robot` | URDF, base/tool frames, end effector, firmware version, home state and mounting |
 | `ik` | Per-step joint change limit, posture and singularity penalties |
-| `handle` | `zoom_factor`: Nero 1.4, Piper / Piper X / L / H 1.25 in the bundled profiles |
+| `handle` | `zoom_factor`: Nero 1.4, Piper / Piper X / L / H 1.25; `translation_axis_sign` / `rotation_axis_sign`: independent horizontal base-frame increment directions |
 | `safety` | Workspace box, virtual walls and protected points |
 
 The examples use `ik.max_delta_q_rad: 0.1` to limit joint change per IK step. Motor speed is set through the driver. The demo launches do not read `robot.speed_percent` from YAML. To set speed, launch the example driver separately with `speed_percent:=30` and use `start_arm:=false` for bringup.
@@ -568,7 +572,7 @@ installation_pos:
 installation_pos: horizontal，表示两侧共用同一个安装方向
 2. 用端口参数指定 CAN 接口，例如 `right_arm` 和 `right_uma`所以，选了右side，不等于自动选中了名字带 right 的 CAN 口，端口还要单独指定。机械臂 `base_link` 的 +X 为前方，+Z 为上方。
 3. 启动桥接节点或重置 IMU 前，将手柄按规定零位放平。桥接节点以此建立姿态参考。手柄需要手动放平，节点不会自动识别重力方向。
-4. **每次开启遥操前，将手柄放平并指向目标前方，再双击内侧按键。**该水平朝向映射为 +X，左方为 +Y，上方为 +Z。手柄接近竖直时会拒绝开启，需要放平后重试。
+4. **每次开启遥操前，将手柄放平并指向目标前方，再双击内侧按键。**平移符号修正前，朝向映射将桥接坐标系的水平前向对齐机械臂 +X、左方对齐 +Y、世界 +Z 对齐基座 +Z；profile 中的 `handle.translation_axis_sign` 再按实际装置修正平移方向，不改变姿态控制。手柄接近竖直时会拒绝开启，需要放平后重试。
 
 一次遥操期间，方向映射保持固定。需要更换前方朝向时，关闭遥操、调整手柄朝向，再重新开启。机械臂从当前位姿继续运动。
 
@@ -710,7 +714,11 @@ robot:
 
 `left/right` 要求 URDF 根坐标系与 `base_frame` 重合，仓库示例满足此条件。回零姿态的正运动学参考和姿态增量计算兼容 Nero v0.1.0。
 
-`horizontal` 每次开启时，将手柄水平前向映射到机械臂基座 +X，并保持 +Z 向上。平移和旋转增量共用该映射。一次遥操期间，映射保持固定，TCP 旋转时操作坐标轴也保持固定。手柄零位要求见上方启动步骤。
+`horizontal` 每次开启时，将手柄水平前向映射到机械臂基座 +X，并保持 +Z 向上。平移和旋转增量先共用该映射，再分别应用各自的符号修正。一次遥操期间，映射保持固定，TCP 旋转时操作坐标轴也保持固定。手柄零位要求见上方启动步骤。
+
+`handle.translation_axis_sign` 可在上述朝向映射**之后**，单独反转基座坐标系的平移轴，不改变姿态控制和实时起始位姿。此项仅对 `horizontal` 生效，按 `[x, y, z]` 顺序填写三个值，每个只能为 `+1` 或 `-1`。默认 `[1.0, 1.0, 1.0]`；`nero_herizontal.yaml` 使用 `[-1.0, -1.0, -1.0]`，按当前装置反转 X/Y/Z 平移。若整体上移手柄时桥接输出 Z 减小，Z 的 `-1` 可修正上下平移方向；此项不调整手柄俯仰方向。修改 profile 后需重启 launch（符号只在启动时读取），再重新开启遥操，并在无障碍区域小幅移动确认方向。
+
+若反向的是**俯仰动作**（手柄抬头/低头，而非整体上下平移），使用 `handle.rotation_axis_sign`。此项仅对正装生效，默认 `[1.0, 1.0, 1.0]`；正装 Nero 配置为 `[1.0, -1.0, 1.0]`，只反转绕基座 Y 的旋转增量，纯绕 X 的滚转和纯绕 Z 的偏航保持原方向。符号作用于朝向映射后的基座坐标系旋转向量分量，不是对绝对欧拉角取反，也不是 TCP 局部坐标轴；实时起始姿态和平移不变。修改任一符号配置后均需重启 launch 并重新开启遥操。若 Z 平移的 `-1` 只是为尝试修正俯仰而设置，可将 `translation_axis_sign` 的第三项改回 `1.0`；两项配置彼此独立。
 
 Piper 控制器还使用 `installation_pos` 设置重力补偿方向。
 
@@ -724,7 +732,7 @@ Piper 控制器还使用 `installation_pos` 设置重力补偿方向。
 | --- | --- |
 | `robot` | URDF、基座与末端坐标系、末端执行器、固件版本、回零状态和安装方向 |
 | `ik` | 单帧关节变化限制、构型和奇异性惩罚 |
-| `handle` | `zoom_factor`，示例 Nero 为 1.4，Piper / Piper X / L / H 为 1.25 |
+| `handle` | `zoom_factor`，示例 Nero 为 1.4，Piper / Piper X / L / H 为 1.25；`translation_axis_sign` / `rotation_axis_sign` 独立配置正装基座增量轴方向 |
 | `safety` | 工作空间 Box、虚拟墙和保护点 |
 
 示例中的 `ik.max_delta_q_rad: 0.1` 限制 IK 每步关节变化。电机速度由驱动设置，示例启动文件不会读取 YAML 中的 `robot.speed_percent`。调速时，单独启动示例驱动并传入 `speed_percent:=30`，再用 `start_arm:=false` 启动其余节点。

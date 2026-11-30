@@ -46,6 +46,8 @@ try:
         build_translation_mapping,
         build_live_reference_matrices,
         feedback_is_fresh,
+        validate_rotation_axis_sign,
+        validate_translation_axis_sign,
     )
 except ImportError:  # Support execution as the installed ROS script.
     from teleop_state import (
@@ -55,6 +57,8 @@ except ImportError:  # Support execution as the installed ROS script.
         build_translation_mapping,
         build_live_reference_matrices,
         feedback_is_fresh,
+        validate_rotation_axis_sign,
+        validate_translation_axis_sign,
     )
 from rclpy.executors import MultiThreadedExecutor
 from std_srvs.srv import Trigger
@@ -744,6 +748,18 @@ class RosOperator(Node):
             self.profile, workspace_box=self.profile.workspace_for(self.side)
         )
         self.installation_pos = self.profile.installation_pos_for(self.side)
+        self.translation_axis_sign = validate_translation_axis_sign(
+            self.profile.handle.get("translation_axis_sign", [1.0, 1.0, 1.0])
+        )
+        self.rotation_axis_sign = validate_rotation_axis_sign(
+            self.profile.handle.get("rotation_axis_sign", [1.0, 1.0, 1.0])
+        )
+        if self.installation_pos == "horizontal":
+            self.get_logger().info(
+                f"正装平移轴方向 [x, y, z]: {self.translation_axis_sign.tolist()}；"
+                f"旋转增量轴方向 [x, y, z]: {self.rotation_axis_sign.tolist()}；"
+                "平移与旋转符号独立，不改变实时起始位姿"
+            )
         nq = self.profile.nq
 
         self.declare_parameter(
@@ -1083,6 +1099,8 @@ class RosOperator(Node):
                     self.start_pose_matrix,
                     current_matrix,
                     self.effective_translation_rotation,
+                    translation_axis_sign=self.translation_axis_sign,
+                    rotation_axis_sign=self.rotation_axis_sign,
                 )
                 # This conversion also handles pitch = +/- pi/2 without NaNs.
                 arm_control_pose = [
